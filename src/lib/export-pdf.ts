@@ -1,52 +1,68 @@
 import html2canvas from "html2canvas";
 import jsPDF from "jspdf";
 
-export async function exportToPdf(element: HTMLElement, filename: string = "document.pdf") {
-  // Clone the element to avoid modifying the visible DOM
+export type ExportMode = "continuous" | "paged";
+
+export async function exportToPdf(
+  element: HTMLElement,
+  filename: string = "document.pdf",
+  mode: ExportMode = "continuous"
+) {
   const clone = element.cloneNode(true) as HTMLElement;
-  clone.style.width = "794px"; // A4 width at 96dpi
+  clone.style.width = "794px";
   clone.style.position = "absolute";
   clone.style.left = "-9999px";
   clone.style.top = "0";
   document.body.appendChild(clone);
 
   try {
+    // Scale 1.5 is enough for sharp text; 2 doubles file size for little gain
     const canvas = await html2canvas(clone, {
-      scale: 2,
+      scale: 1.5,
       useCORS: true,
       logging: false,
       backgroundColor: null,
       windowWidth: 794,
     });
 
-    const imgData = canvas.toDataURL("image/png");
-    const pdf = new jsPDF({
-      orientation: "portrait",
-      unit: "mm",
-      format: "a4",
-    });
+    // JPEG at 85% quality is ~5-10x smaller than PNG for document content
+    const imgData = canvas.toDataURL("image/jpeg", 0.85);
+    const pdfWidthMM = 210;
+    const imgHeightMM = (canvas.height * pdfWidthMM) / canvas.width;
 
-    const pdfWidth = pdf.internal.pageSize.getWidth();
-    const pdfHeight = pdf.internal.pageSize.getHeight();
-    const imgWidth = pdfWidth;
-    const imgHeight = (canvas.height * pdfWidth) / canvas.width;
+    if (mode === "continuous") {
+      const pdf = new jsPDF({
+        orientation: "portrait",
+        unit: "mm",
+        format: [pdfWidthMM, imgHeightMM],
+        compress: true,
+      });
+      pdf.addImage(imgData, "JPEG", 0, 0, pdfWidthMM, imgHeightMM, undefined, "FAST");
+      pdf.save(filename);
+    } else {
+      const pdfHeightMM = 297;
+      const pdf = new jsPDF({
+        orientation: "portrait",
+        unit: "mm",
+        format: "a4",
+        compress: true,
+      });
 
-    let heightLeft = imgHeight;
-    let position = 0;
+      let heightLeft = imgHeightMM;
+      let position = 0;
 
-    // First page
-    pdf.addImage(imgData, "PNG", 0, position, imgWidth, imgHeight);
-    heightLeft -= pdfHeight;
+      pdf.addImage(imgData, "JPEG", 0, position, pdfWidthMM, imgHeightMM, undefined, "FAST");
+      heightLeft -= pdfHeightMM;
 
-    // Additional pages
-    while (heightLeft > 0) {
-      position -= pdfHeight;
-      pdf.addPage();
-      pdf.addImage(imgData, "PNG", 0, position, imgWidth, imgHeight);
-      heightLeft -= pdfHeight;
+      while (heightLeft > 0) {
+        position -= pdfHeightMM;
+        pdf.addPage();
+        pdf.addImage(imgData, "JPEG", 0, position, pdfWidthMM, imgHeightMM, undefined, "FAST");
+        heightLeft -= pdfHeightMM;
+      }
+
+      pdf.save(filename);
     }
-
-    pdf.save(filename);
   } finally {
     document.body.removeChild(clone);
   }
