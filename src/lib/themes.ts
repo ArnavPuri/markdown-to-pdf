@@ -165,10 +165,15 @@ export function getThemeCSS(theme: Theme): string {
     .themed-markdown code {
       background: ${theme.codeBg};
       color: ${theme.codeText};
-      padding: 0.15em 0.4em;
+      padding: 0.2em 0.4em;
       border-radius: 4px;
-      font-size: 0.9em;
+      font-size: 0.85em;
       font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', 'Consolas', monospace;
+      white-space: pre-wrap;
+      word-break: break-word;
+      vertical-align: baseline;
+      display: inline;
+      line-height: inherit;
     }
 
     .themed-markdown pre {
@@ -203,8 +208,23 @@ export function getThemeCSS(theme: Theme): string {
       margin: 0.8em 0;
     }
 
-    .themed-markdown li { margin: 0.3em 0; }
+    .themed-markdown li { margin: 0.3em 0; line-height: 1.6; }
     .themed-markdown li > ul, .themed-markdown li > ol { margin: 0.2em 0; }
+
+    .themed-markdown li:has(> input[type="checkbox"]) {
+      list-style: none;
+      margin-left: -1.4em;
+    }
+
+    .themed-markdown input[type="checkbox"] {
+      width: 1em;
+      height: 1em;
+      margin-right: 0.5em;
+      vertical-align: middle;
+      position: relative;
+      top: -0.1em;
+      accent-color: ${theme.linkColor};
+    }
 
     .themed-markdown table {
       border-collapse: collapse;
